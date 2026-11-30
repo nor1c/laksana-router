@@ -1,0 +1,210 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { APP_CONFIG } from "@/shared/constants/config.js";
+import { CUSTOMER_LOGIN_PATH } from "@/shared/constants/customerPortal.js";
+import { useState, useEffect } from "react";
+import { Card, Button, Input } from "@/shared/components";
+
+export default function AdminLoginForm({ secret }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [resetHint, setResetHint] = useState("");
+  const [retryAfter, setRetryAfter] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [hasPassword, setHasPassword] = useState(null);
+  const [mustChange, setMustChange] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+
+  // Countdown for rate-limit
+  useEffect(() => {
+    if (retryAfter <= 0) return;
+    const id = setInterval(() => setRetryAfter((s) => (s > 0 ? s - 1 : 0)), 1000);
+    return () => clearInterval(id);
+  }, [retryAfter]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timeoutId;
+    async function checkAuth() {
+      timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch("/api/auth/status", {
+          headers: { "x-admin-login-secret": secret },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+
+        if (res.ok) {
+          const data = await res.json();
+          setHasPassword(!!data.hasPassword);
+        } else {
+          // Safe fallback on non-OK response to avoid infinite loading state.
+          setHasPassword(true);
+        }
+      } catch (err) {
+        clearTimeout(timeoutId);
+        setHasPassword(true);
+      }
+    }
+    checkAuth();
+    return () => {
+      controller.abort();
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [secret]);
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    setResetHint("");
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-admin-login-secret": secret },
+        body: JSON.stringify({ password }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.mustChangePassword) {
+          setMustChange(true);
+          return;
+        }
+        window.location.assign("/dashboard");
+      } else {
+        const data = await res.json();
+        setError(data.error || "Invalid password");
+        if (data.resetHint) setResetHint(data.resetHint);
+        if (data.retryAfter) setRetryAfter(Number(data.retryAfter));
+      }
+    } catch (err) {
+      setError("An error occurred. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Force a new password before entering the dashboard (default + remote).
+  const handleSetNewPassword = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: password, newPassword }),
+      });
+      if (res.ok) {
+        window.location.assign("/dashboard");
+      } else {
+        const data = await res.json();
+        setError(data.error || "Failed to set password");
+      }
+    } catch (err) {
+      setError("An error occurred. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Show loading state while checking password
+  if (hasPassword === null) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-bg p-4">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+          <p className="text-text-muted mt-4">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-bg p-4 relative overflow-hidden">
+      <div className="relative z-10 w-full max-w-md">
+        <div className="text-center mb-8">
+          <Image src="/favicon.svg" alt="" width={44} height={44} className="mx-auto mb-3" />
+          <h1 className="text-3xl font-bold text-primary mb-2">{APP_CONFIG.name}</h1>
+          <p className="text-text-muted">Enter your password to access the dashboard</p>
+        </div>
+
+        <Card>
+          {mustChange ? (
+            <form onSubmit={handleSetNewPassword} className="flex flex-col gap-4">
+              <p className="text-sm text-amber-600 dark:text-amber-400 text-center">
+                Set a new password before accessing the dashboard remotely.
+              </p>
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium">New password</label>
+                <Input
+                  type="password"
+                  placeholder="Enter new password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  autoFocus
+                />
+                {error && <p className="text-xs text-red-500">{error}</p>}
+              </div>
+              <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={!newPassword}>
+                Set password
+              </Button>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium">Password</label>
+                <Input
+                  type="password"
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoFocus
+                />
+                {error && <p className="text-xs text-red-500">{error}</p>}
+                {retryAfter > 0 && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    Locked. Retry in <span className="font-mono">{retryAfter}s</span>.
+                  </p>
+                )}
+                {resetHint && (
+                  <p className="text-xs text-text-muted">
+                    Forgot password? Open <code className="bg-sidebar px-1 rounded">vansrouter</code> CLI on the host → <b>Settings</b> → <b>Set/Replace Dashboard Password</b>.
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                loading={loading}
+                disabled={retryAfter > 0}
+              >
+                {retryAfter > 0 ? `Wait ${retryAfter}s` : "Login"}
+              </Button>
+
+              {hasPassword === false && (
+                <p className="text-xs text-center text-amber-600 dark:text-amber-400">
+                  New installation default: <code className="bg-sidebar px-1 rounded">123456</code>. Change it before exposing the dashboard.
+                </p>
+              )}
+            </form>
+          )}
+        </Card>
+        <p className="mt-5 text-center text-sm">
+          <Link href={CUSTOMER_LOGIN_PATH} className="text-text-muted underline-offset-4 hover:text-text-main hover:underline">
+            Customer sign in with API key
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
+}

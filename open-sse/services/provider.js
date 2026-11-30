@@ -1,0 +1,122 @@
+const OPENAI_COMPATIBLE_PREFIX = "openai-compatible-";
+const ANTHROPIC_COMPATIBLE_PREFIX = "anthropic-compatible-";
+
+function isOpenAICompatible(provider) {
+  return typeof provider === "string" && provider.startsWith(OPENAI_COMPATIBLE_PREFIX);
+}
+
+function isAnthropicCompatible(provider) {
+  return typeof provider === "string" && provider.startsWith(ANTHROPIC_COMPATIBLE_PREFIX);
+}
+
+function getOpenAICompatibleType(provider) {
+  if (!isOpenAICompatible(provider)) return "chat";
+  return provider.includes("responses") ? "responses" : "chat";
+}
+
+// Resolve the API dialect of an OpenAI-compatible node. The node's stored
+// apiType wins over the provider id, because the id bakes the type in at
+// creation time and a later edit of the node only updates the stored value.
+export function resolveOpenAICompatibleApiType(provider, credentials = null) {
+  const stored = credentials?.providerSpecificData?.apiType;
+  if (stored === "chat" || stored === "responses") return stored;
+  return getOpenAICompatibleType(provider);
+}
+
+// Detect request format from body structure
+export function detectFormat(body) {
+  // OpenAI Responses API: has input (array or string) instead of messages[]
+  // The Responses API accepts both input as array and input as a plain string
+  if (body.input && (Array.isArray(body.input) || typeof body.input === "string") && !body.messages) {
+    return "openai-responses";
+  }
+
+  // Antigravity format: Gemini wrapped in body.request
+  if (body.request?.contents && body.userAgent === "antigravity") {
+    return "antigravity";
+  }
+
+  // Gemini format: has contents array
+  if (body.contents && Array.isArray(body.contents)) {
+    return "gemini";
+  }
+
+  // OpenAI-specific indicators (check BEFORE Claude)
+  // These fields are OpenAI-specific and never appear in Claude format
+  if (
+    body.stream_options ||           // OpenAI streaming options
+    body.response_format ||           // JSON mode, etc.
+    body.logprobs !== undefined ||    // Log probabilities
+    body.top_logprobs !== undefined ||
+    body.n !== undefined ||           // Number of completions
+    body.presence_penalty !== undefined ||  // Penalties
+    body.frequency_penalty !== undefined ||
+    body.logit_bias ||                // Token biasing
+    body.user                         // User identifier
+  ) {
+    return "openai";
+  }
+
+  // Claude format: messages with content as array of objects with type
+  // Claude requires content to be array with specific structure
+  if (body.messages && Array.isArray(body.messages)) {
+    // Inspect every turn: later messages may contain Claude tools/images even
+    // when the first turn is plain text.
+    if (body.messages.length && !body.model?.includes("/")) {
+      if (body.system || body.anthropic_version) {
+        return "claude";
+      }
+
+      let hasClaudeImage = false;
+      let hasOpenAIImage = false;
+      let hasClaudeTool = false;
+      for (const message of body.messages) {
+        if (!Array.isArray(message?.content)) continue;
+        for (const content of message.content) {
+          if (!content || typeof content !== "object") continue;
+          if (content.type === "image" && content.source?.type === "base64") hasClaudeImage = true;
+          else if (content.type === "image_url" && content.image_url?.url) hasOpenAIImage = true;
+          else if (content.type === "tool_use" || content.type === "tool_result") hasClaudeTool = true;
+        }
+      }
+      if (hasClaudeImage || hasClaudeTool) return "claude";
+      if (hasOpenAIImage) return "openai";
+    }
+    
+    // If content is string, it's likely OpenAI (Claude also supports this)
+    // Check for other Claude-specific indicators
+    if (body.system !== undefined || body.anthropic_version) {
+      return "claude";
+    }
+  }
+
+  // Default to OpenAI format
+  return "openai";
+}
+
+export function getTargetFormat(provider, credentials) {
+  if (isAnthropicCompatible(provider)) return "claude";
+  return resolveOpenAICompatibleApiType(provider, credentials) === "responses" ? "openai-responses" : "openai";
+}
+
+// Check if last message is from user
+export function isLastMessageFromUser(body) {
+  const messages = body.messages || body.contents;
+  if (!messages?.length) return true;
+  const lastMsg = messages[messages.length - 1];
+  return lastMsg?.role === "user";
+}
+
+// Check if request has thinking config
+export function hasThinkingConfig(body) {
+  return !!(body.reasoning_effort || body.thinking?.type === "enabled");
+}
+
+// Normalize provider-native thinking config based on last message role.
+// OpenAI reasoning_effort is request-level and must survive tool-result turns.
+export function normalizeThinkingConfig(body) {
+  if (!isLastMessageFromUser(body)) {
+    delete body.thinking;
+  }
+  return body;
+}

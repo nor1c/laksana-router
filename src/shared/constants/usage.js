@@ -1,0 +1,3 @@
+export const RECENT_REQUEST_LIMIT = 100;
+export const TTFT_GOOD_THRESHOLD_MS = 10_000;
+export const TTFT_ACCEPTABLE_THRESHOLD_MS = 15_000;

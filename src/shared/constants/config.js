@@ -1,0 +1,73 @@
+import pkg from "../../../package.json" with { type: "json" };
+
+// App configuration
+export const APP_CONFIG = {
+  name: "Laksana Router",
+  description: "AI Infrastructure Management",
+  version: pkg.version,
+};
+
+// GitHub configuration
+export const GITHUB_CONFIG = {
+  donateUrl: "",
+};
+
+// Updater configuration
+export const UPDATER_CONFIG = {
+  npmPackageName: "vansrouter",
+  installCmd: "npm i -g vansrouter",
+  installCmdLatest: "npm i -g vansrouter@latest --prefer-online",
+  shutdownCountdownSec: 3,
+  exitDelayMs: 500,
+  statusPort: 20129,
+  statusPollIntervalMs: 1000,
+  statusLogTailLines: 8,
+  installRetries: 3,
+  installRetryDelayMs: 5000,
+  lingerAfterDoneMs: 30000,
+  waitForExitMinMs: 5000,
+  waitForExitMaxMs: 20000,
+  waitForExitCheckMs: 500,
+  appPort: 20128,
+};
+
+// Theme configuration
+export const THEME_CONFIG = {
+  storageKey: "theme",
+  defaultTheme: "system", // "light" | "dark" | "system"
+};
+
+export const CONSOLE_LOG_CONFIG = {
+  maxLines: 200,
+  pollIntervalMs: 1000,
+};
+
+// Quota auto-ping: keep 5h windows warm by sending a tiny request right after reset.
+export const QUOTA_AUTOPING_CONFIG = {
+  tickIntervalMs: 60000,                // scheduler tick
+  pingLeadMs: 5000,                     // fire once reset passes (within tolerance)
+  refreshAheadMs: 300000,               // refetch usage when within 5min of reset
+  failureCooldownMs: 900000,            // avoid failed ping spam while upstream/auth is unhealthy
+  providers: {
+    claude: {
+      settingsKey: "claudeAutoPing",    // preserve existing settings contract
+      quotaKey: "session (5h)",         // quota key returned by usage handler
+      pingModel: "claude-haiku-4-5-20251001",
+      pingText: "hi",
+      pingMaxTokens: 1,
+    },
+    codex: {
+      settingsKey: "codexAutoPing",
+      quotaKey: "session",
+      pingWhenResetAtSlides: true,
+      resetAtDriftMs: 30000,
+      minPingIntervalMs: 600000,
+      skipWhenBlockingQuotaExhausted: true,
+      // GPT-5.5 retired from Codex; ping the currently supported Sol model.
+      pingModel: "gpt-5.6-sol",
+      pingText: "hi",
+      pingInstructions: "Reply with OK.",
+      pingReasoningEffort: "none",
+    },
+  },
+};
