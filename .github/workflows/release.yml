@@ -184,7 +184,7 @@ jobs:
         run: |
           set -euo pipefail
           npm run build --prefix cli
-          tarball="$RUNNER_TEMP/vansrouter-${{ needs.check-branch.outputs.version }}.tgz"
+          tarball="$RUNNER_TEMP/laksana-router-${{ needs.check-branch.outputs.version }}.tgz"
           npm pack ./cli --pack-destination "$RUNNER_TEMP" >/dev/null
           test -f "$tarball"
           sha256="$(sha256sum "$tarball" | awk '{print $1}')"
@@ -258,7 +258,7 @@ jobs:
           EXPECTED_INTEGRITY: ${{ needs.package-npm.outputs.package-integrity }}
         run: |
           set -euo pipefail
-          tarball="$RUNNER_TEMP/npm-package/vansrouter-${RELEASE_VERSION}.tgz"
+          tarball="$RUNNER_TEMP/npm-package/laksana-router-${RELEASE_VERSION}.tgz"
           test -f "$tarball"
           actual_sha256="$(sha256sum "$tarball" | awk '{print $1}')"
           test "$actual_sha256" = "$EXPECTED_SHA256"
@@ -271,8 +271,8 @@ jobs:
           EXPECTED_INTEGRITY: ${{ needs.package-npm.outputs.package-integrity }}
         run: |
           set -euo pipefail
-          tarball="$RUNNER_TEMP/npm-package/vansrouter-${RELEASE_VERSION}.tgz"
-          if ! existing_integrity="$(node scripts/npm-integrity.cjs "vansrouter@${RELEASE_VERSION}")"; then
+          tarball="$RUNNER_TEMP/npm-package/laksana-router-${RELEASE_VERSION}.tgz"
+          if ! existing_integrity="$(node scripts/npm-integrity.cjs "laksana-router@${RELEASE_VERSION}")"; then
             echo "::error::Unable to query npm registry state for ${RELEASE_VERSION}"
             exit 1
           fi
@@ -309,7 +309,7 @@ jobs:
           attempts=80
           delay=15
           for attempt in $(seq 1 "$attempts"); do
-            if ! published_integrity="$(node scripts/npm-integrity.cjs "vansrouter@${RELEASE_VERSION}")"; then
+            if ! published_integrity="$(node scripts/npm-integrity.cjs "laksana-router@${RELEASE_VERSION}")"; then
               echo "::error::Unable to verify npm registry after publish"
               exit 1
             fi

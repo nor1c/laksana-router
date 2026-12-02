@@ -13,27 +13,25 @@ Multi-platform `linux/amd64` + `linux/arm64`.
 ## Quick start
 
 ```bash
-export ADMIN_LOGIN_SECRET="$(openssl rand -hex 32)"
 docker run -d \
   -p 20128:20128 \
   -v 9router-data:/app/data \
   -v vansrouter-data:/migration-data:ro \
-  -e ADMIN_LOGIN_SECRET \
   -e DATA_DIR=/app/data \
   -e INITIAL_PASSWORD="$(openssl rand -base64 24)" \
   --name vansrouter \
   ghcr.io/vanszs/vansrouter:X.Y.Z
 ```
 
-Replace `ADMIN_LOGIN_SECRET` in the URL with the generated value. For Docker Compose, set `ADMIN_LOGIN_SECRET` in `.env`. Save the generated `INITIAL_PASSWORD` securely. If omitted, a new installation uses the compatibility default `123456`; change it before public exposure. Open `http://localhost:20128/admin/ADMIN_LOGIN_SECRET` to log in.
+Save the generated `INITIAL_PASSWORD` securely and open `http://localhost:20128/admin` to sign in.
 
-A login with the compatibility default `123456` that does not come from this machine is never given a dashboard session. It receives a short-lived, password-change-only grant instead, so the browser is asked for a strong replacement password (12+ characters) before anything else loads. This also means anyone who can reach the port before you have set a password could take the account over — set `INITIAL_PASSWORD` (or change the password immediately) on any install reachable from another machine.
+Remote sign-in on a new installation requires a strong `INITIAL_PASSWORD`. The built-in `123456` password is accepted only from a local connection.
 
 Replace `X.Y.Z` with the exact published release tag; do not run the placeholder or `latest`.
 
 The `vansrouter-data` mount is read-only compatibility input for pre-v0.91.22 named-volume installs. It is copied automatically into the canonical `9router-data` volume only when that volume has no database. If the old install used `$HOME/.9router:/app/data`, keep using that bind mount or migrate its contents into `9router-data` first.
 
-App listens on port `20128`. Open: http://localhost:20128/admin/ADMIN_LOGIN_SECRET
+App listens on port `20128`. Open: http://localhost:20128/admin
 
 ## Manage container
 

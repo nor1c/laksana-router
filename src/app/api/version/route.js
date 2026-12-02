@@ -1,8 +1,8 @@
 import https from "https";
 import pkg from "../../../../package.json" with { type: "json" };
 
-// Keep aligned with the published package. Do not revert to legacy `9router`: it reports obsolete versions.
-const NPM_PACKAGE_NAME = "vansrouter";
+// Keep aligned with the published package. Do not revert to legacy `9router` or `vansrouter`: they report obsolete versions.
+const NPM_PACKAGE_NAME = "laksana-router";
 const VERSION_CACHE_TTL_MS = 300000; // cache npm latest lookup for 5m
 const VERSION_FAILURE_BACKOFF_MS = 30000; // avoid a request storm when npm is down
 

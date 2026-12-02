@@ -3,12 +3,11 @@ import { getInitialPassword, isPlaceholderPassword } from "@/lib/auth/password";
 import { getSettings } from "@/lib/localDb";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
-import { setDashboardAuthCookie, setPasswordChangeCookie } from "@/lib/auth/dashboardSession";
+import { setDashboardAuthCookie } from "@/lib/auth/dashboardSession";
 import { checkLock, recordFail, recordSuccess, getClientIp } from "@/lib/auth/loginLimiter";
 import { isLocalRequest } from "@/dashboardGuard";
-import { ADMIN_LOGIN_SECRET_HEADER, hasAdminLoginSecret } from "@/lib/auth/adminLogin.js";
 
-const RESET_HINT = "Forgot password? Use the vansrouter CLI on the host to set a new dashboard password.";
+const RESET_HINT = "Forgot password? Use the laksana-router CLI on the host to set a new dashboard password.";
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 function isTunnelRequest(request, settings) {
@@ -19,10 +18,6 @@ function isTunnelRequest(request, settings) {
 }
 
 export async function POST(request) {
-  if (!hasAdminLoginSecret(request.headers.get(ADMIN_LOGIN_SECRET_HEADER))) {
-    return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE_HEADERS });
-  }
-
   try {
     const ip = getClientIp(request);
     const lock = checkLock(ip);
@@ -54,30 +49,18 @@ export async function POST(request) {
           { status: 503, headers: NO_STORE_HEADERS },
         );
       }
+      if (isPlaceholderPassword(initialPassword) && !isLocalRequest(request)) {
+        return NextResponse.json(
+          { error: "Set a strong INITIAL_PASSWORD on the router host before signing in remotely." },
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
       isValid = password === initialPassword;
     }
 
     if (isValid) {
-      // A non-local client must replace the compatibility default before it gets
-      // any dashboard access. It still receives a short-lived, password-change-only
-      // grant so a web-only operator is never locked out with no local shell.
-      // This deliberately needs no "is this the Docker host?" signal: the grant
-      // can change the password and nothing else, and the caller still had to
-      // present the correct current password — which is strictly tighter than
-      // handing out a full session on a known default.
-      const mustChangePassword =
-        !storedHash && isPlaceholderPassword(initialPassword) && !isLocalRequest(request);
-
       recordSuccess(ip);
       const cookieStore = await cookies();
-
-      if (mustChangePassword) {
-        await setPasswordChangeCookie(cookieStore, request);
-        return NextResponse.json(
-          { success: true, mustChangePassword: true },
-          { headers: NO_STORE_HEADERS },
-        );
-      }
 
       await setDashboardAuthCookie(cookieStore, request);
 

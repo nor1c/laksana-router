@@ -26,10 +26,10 @@ Start Laksana Router with a single command:
 vansrouter
 ```
 
-The base URL opens the customer portal. Configure `ADMIN_LOGIN_SECRET` as described in the project README to enable admin sign-in.
+The base URL opens the customer portal. Open `/admin` to sign in with your admin password.
 
 **Default Configuration:**
-- **Dashboard**: `http://localhost:20128/admin/ADMIN_LOGIN_SECRET`
+- **Dashboard**: `http://localhost:20128/admin`
 - **API Endpoint**: `http://localhost:20128/v1`
 - **Data Directory**: `~/.9router` (macOS/Linux) or `%APPDATA%\9router` (Windows)
 

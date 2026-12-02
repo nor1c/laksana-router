@@ -57,7 +57,7 @@ function getNpmInvocation({
 }
 
 function runInstallSmoke({ tarball, expectedVersion, runScripts = false }) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "vansrouter-install-smoke-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "laksana-router-install-smoke-"));
   const installDir = path.join(root, "install");
   const homeDir = path.join(root, "home");
   const dataDir = path.join(root, "data");
@@ -86,9 +86,9 @@ function runInstallSmoke({ tarball, expectedVersion, runScripts = false }) {
 
   try {
     execFileSync(npmCommand, npmArgs, { env, stdio: "inherit", shell: npmInvocation.shell });
-    const cliPath = path.join(installDir, "node_modules", "vansrouter", "cli.js");
+    const cliPath = path.join(installDir, "node_modules", "laksana-router", "cli.js");
     if (!fs.existsSync(cliPath)) throw new Error(`Installed CLI binary missing: ${cliPath}`);
-    verifyBundledOpenClosure(path.join(installDir, "node_modules", "vansrouter", "app"));
+    verifyBundledOpenClosure(path.join(installDir, "node_modules", "laksana-router", "app"));
     const result = spawnSync(process.execPath, [cliPath, "--version"], {
       env,
       encoding: "utf8",
@@ -99,7 +99,7 @@ function runInstallSmoke({ tarball, expectedVersion, runScripts = false }) {
       throw new Error(`Installed CLI --version failed (${result.status}): ${result.stderr || result.stdout}`);
     }
     const version = verifyVersionOutput(result.stdout, expectedVersion);
-    console.log(`Smoke-tested installed vansrouter@${version}${runScripts ? " with lifecycle scripts" : " without lifecycle scripts"}`);
+    console.log(`Smoke-tested installed laksana-router@${version}${runScripts ? " with lifecycle scripts" : " without lifecycle scripts"}`);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

@@ -20,13 +20,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The base URL opens the customer portal. To enable admin sign-in, generate a private URL secret:
-
-```sh
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-```
-
-Set the result as `ADMIN_LOGIN_SECRET` in the server environment, then restart the router and open `http://localhost:20127/admin/<ADMIN_LOGIN_SECRET>`. Set a strong `INITIAL_PASSWORD` before starting a new installation. Keep the admin URL private, including in access logs. Add a custom OpenAI-compatible or Anthropic-compatible endpoint under **Providers**, then create a customer API key under **Customers**.
+The base URL opens the customer portal. Open `http://localhost:20127/admin` to sign in with your admin password. Set a strong `INITIAL_PASSWORD` before signing in remotely on a new installation. Add a custom OpenAI-compatible or Anthropic-compatible endpoint under **Providers**, then create a customer API key under **Customers**.
 
 Set your client's base URL to `http://localhost:20127/v1` and use the customer key as its bearer token. List available model IDs with:
 

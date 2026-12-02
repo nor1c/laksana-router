@@ -1,8 +1,8 @@
 # VansRouter Docker Compose
 # Usage:
 #   1. cp .env.example .env && nano .env
-#   2. Set ADMIN_LOGIN_SECRET in .env as described in README.md, then run docker compose up -d
-#   3. Open http://localhost:20128/admin/ADMIN_LOGIN_SECRET
+#   2. Set a strong INITIAL_PASSWORD in .env, then run docker compose up -d
+#   3. Open http://localhost:20128/admin
 
 services:
   vansrouter:

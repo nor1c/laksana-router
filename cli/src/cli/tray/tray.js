@@ -91,7 +91,7 @@ function handleClick(index, options, onAutostartToggle) {
   const { onQuit, onOpenDashboard, port } = options;
   if (index === MENU_INDEX.DASHBOARD) {
     if (onOpenDashboard) onOpenDashboard();
-    else openBrowser(`http://localhost:${port}/dashboard`);
+    else openBrowser(`http://localhost:${port}/admin`);
   } else if (index === MENU_INDEX.AUTOSTART) {
     const enabled = getAutostartEnabled();
     try {
@@ -230,7 +230,7 @@ function initUnixTray(options) {
       // failures (binary crash, EACCES, etc.) so users can see why the icon
       // didn't appear instead of getting a misleading "running in tray" log.
       trayInstance.ready().catch((err) => {
-        process.stderr.write(`[vansrouter] tray failed to start: ${err && err.message ? err.message : err}\n`);
+        process.stderr.write(`[laksana-router] tray failed to start: ${err && err.message ? err.message : err}\n`);
       });
     } else {
       trayInstance.onReady(() => {});
@@ -239,7 +239,7 @@ function initUnixTray(options) {
 
     return trayInstance;
   } catch (err) {
-    process.stderr.write(`[vansrouter] tray init error: ${err.message}\n`);
+    process.stderr.write(`[laksana-router] tray init error: ${err.message}\n`);
     return null;
   }
 }

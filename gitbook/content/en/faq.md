@@ -10,4 +10,4 @@ The base URL opens the customer portal. Customers can sign in with their custome
 
 ## Where do I sign in as an administrator?
 
-Open `/admin/<ADMIN_LOGIN_SECRET>` using the secret configured on the server.
+Open `/admin` and enter your admin password.

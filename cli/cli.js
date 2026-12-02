@@ -121,7 +121,7 @@ function getDisplayHost() {
 const MAX_PORT_ATTEMPTS = 10;
 // Identifiers for killAllAppProcesses - only kill this app's processes
 const PROCESS_IDENTIFIERS = [
-  APP_NAME  // Use package name from package.json (e.g. vansrouter)
+  APP_NAME  // Use package name from package.json (e.g. laksana-router)
 ];
 
 // Parse arguments
@@ -622,7 +622,7 @@ function startServer(updatePromise) {
   // Accept either a Promise (parallel update check) or a resolved value.
   const latestVersionPromise = Promise.resolve(updatePromise);
   const displayHost = getDisplayHost();
-  const url = `http://${displayHost}:${port}/dashboard`;
+  const url = `http://${displayHost}:${port}/admin`;
   // Surface real network exposure when bound to all interfaces (default 0.0.0.0).
   if (host === DEFAULT_HOST) {
     const lanIp = getLanIp();
@@ -747,6 +747,7 @@ function startServer(updatePromise) {
 
     console.log(`\n🚀 ${pkg.name} v${pkg.version}`);
     console.log(`Server: http://${displayHost}:${port}`);
+    console.log(`Admin:  ${url}`);
 
     waitServerReady(port).then(() => {
       initTrayIcon();

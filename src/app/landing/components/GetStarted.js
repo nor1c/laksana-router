@@ -62,11 +62,11 @@ export default function GetStarted() {
                 <button 
                   type="button"
                   className="mb-4 flex items-center gap-2 rounded-md px-2 py-1 text-gray-300 transition-colors hover:bg-white/10"
-                  onClick={() => handleCopy("npx vansrouter")}
-                  aria-label="Copy command: npx vansrouter"
+                  onClick={() => handleCopy("npx laksana-router")}
+                  aria-label="Copy command: npx laksana-router"
                 >
                   <span className="text-green-400">$</span>
-                  <span className="text-white">npx vansrouter</span>
+                  <span className="text-white">npx laksana-router</span>
                   <span className="ml-auto text-xs">
                     {copied === "landing" ? "✓ Copied" : "Copy"}
                   </span>

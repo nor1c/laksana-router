@@ -1,15 +1,15 @@
-# VansRouter
+# Laksana Router
 
 Route OpenAI-compatible and Anthropic-compatible clients through a single endpoint. Configure upstreams in the Providers dashboard and use their models directly or in fallback combos.
 
-[![npm](https://img.shields.io/npm/v/vansrouter.svg)](https://www.npmjs.com/package/vansrouter)
-[![Downloads](https://img.shields.io/npm/dm/vansrouter.svg)](https://www.npmjs.com/package/vansrouter)
+[![npm](https://img.shields.io/npm/v/laksana-router.svg)](https://www.npmjs.com/package/laksana-router)
+[![Downloads](https://img.shields.io/npm/dm/laksana-router.svg)](https://www.npmjs.com/package/laksana-router)
 [![Docker Pulls](https://img.shields.io/docker/pulls/vanszs/vansrouter.svg?logo=docker&label=Docker%20pulls)](https://hub.docker.com/r/vanszs/vansrouter)
 [![GHCR](https://img.shields.io/badge/GHCR-Vanszs%2FVansRouter-blue?logo=github)](https://github.com/Vanszs/VansRouter/pkgs/container/VansRouter)
-[![License](https://img.shields.io/npm/l/vansrouter.svg)](https://github.com/Vanszs/VansRouter/blob/main/LICENSE)
+[![License](https://img.shields.io/npm/l/laksana-router.svg)](https://github.com/nor1c/laksana-router/blob/main/LICENSE)
 
 
-[🌐 Website](http://localhost:20128) • [📖 Full Docs](https://github.com/Vanszs/VansRouter)
+[🌐 Website](http://localhost:20128) • [📖 Full Docs](https://github.com/nor1c/laksana-router)
 
 ---
 
@@ -18,11 +18,11 @@ Route OpenAI-compatible and Anthropic-compatible clients through a single endpoi
 **Option 1 — npm (recommended for desktop):**
 
 ```bash
-npm install -g vansrouter
-vansrouter
+npm install -g laksana-router
+laksana-router
 
 # Or run directly with npx
-npx vansrouter
+npx laksana-router
 ```
 
 **Option 2 — Docker (server/VPS):**
@@ -37,7 +37,7 @@ docker run -d --name vansrouter -p 20128:20128 \
 
 Save the generated `INITIAL_PASSWORD` securely. If omitted, a new installation uses the compatibility default `123456`; change it before public exposure. Published images: [Docker Hub](https://hub.docker.com/r/vanszs/vansrouter) • [GHCR](https://github.com/Vanszs/VansRouter/pkgs/container/VansRouter) (multi-platform amd64/arm64).
 
-🎉 The base URL opens the customer portal. Set `ADMIN_LOGIN_SECRET` to enable admin sign-in.
+🎉 The base URL opens the customer portal. Open `/admin` and enter your admin password.
 
 **2. Configure an upstream.**
 
@@ -52,14 +52,14 @@ Use `http://localhost:20128/v1` as the OpenAI-compatible API base. Copy a key an
 ## 🚀 CLI Options
 
 ```bash
-vansrouter                    # Start with default settings
-vansrouter --port 8080        # Custom port
-vansrouter --no-browser       # Don't open browser
-vansrouter --skip-update      # Skip auto-update check
-vansrouter --help             # Show all options
+laksana-router                    # Start with default settings
+laksana-router --port 8080        # Custom port
+laksana-router --no-browser       # Don't open browser
+laksana-router --skip-update      # Skip auto-update check
+laksana-router --help             # Show all options
 ```
 
-**Dashboard**: `http://localhost:20128/admin/ADMIN_LOGIN_SECRET` (after login, `/dashboard`)
+**Dashboard**: `http://localhost:20128/admin` (after login, `/dashboard`)
 
 ---
 

@@ -189,7 +189,7 @@ jobs:
           rm -rf "$tarball_dir"
           mkdir -p "$tarball_dir"
           npm pack ./cli --pack-destination "$tarball_dir" >/dev/null
-          tarball="$tarball_dir/vansrouter-${version}.tgz"
+          tarball="$tarball_dir/laksana-router-${version}.tgz"
           test -f "$tarball"
           node cli/scripts/validate-package.cjs "$tarball" "$version"
           node cli/scripts/smoke-package.cjs "$tarball" "$version"

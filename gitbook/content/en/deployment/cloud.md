@@ -38,7 +38,6 @@ Create a `.env` file or export variables:
 
 ```bash
 export JWT_SECRET="$(openssl rand -base64 32)"
-export ADMIN_LOGIN_SECRET="$(openssl rand -hex 32)"
 export INITIAL_PASSWORD="$(openssl rand -base64 24)"
 export DATA_DIR="/var/lib/9router"
 export NODE_ENV="production"
@@ -151,12 +150,10 @@ CMD ["npm", "run", "start"]
 docker build -t vansrouter .
 
 # Run container
-export ADMIN_LOGIN_SECRET="$(openssl rand -hex 32)"
 docker run -d \
   --name vansrouter \
   -p 20128:20128 \
   -e JWT_SECRET="$(openssl rand -base64 32)" \
-  -e ADMIN_LOGIN_SECRET \
   -e INITIAL_PASSWORD="$(openssl rand -base64 24)" \
   -e DATA_DIR=/app/data \
   -v 9router-data:/app/data \
@@ -180,7 +177,6 @@ services:
       NODE_ENV: production
       VANSROUTER_VERSION: X.Y.Z
       JWT_SECRET: ${JWT_SECRET:?set a strong secret}
-      ADMIN_LOGIN_SECRET: ${ADMIN_LOGIN_SECRET:?set a private admin URL secret}
       INITIAL_PASSWORD: ${INITIAL_PASSWORD:?set a strong password}
       DATA_DIR: /app/data
     volumes:
@@ -366,7 +362,7 @@ Access dashboard via SSH tunnel:
 
 ```bash
 ssh -L 20128:localhost:20128 user@your-server.com
-# Replace ADMIN_LOGIN_SECRET with its configured value before opening the admin URL in your browser.
+# Open http://localhost:20128/admin
 ```
 
 ### 4. Regular Updates
