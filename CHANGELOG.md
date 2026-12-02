@@ -1,3 +1,68 @@
+# v0.91.91 (2026-12-02)
+
+Rebrands the fork to `laksana-router` and removes the private admin URL secret,
+which could not be configured on a global npm install.
+
+## Admin sign-in
+
+- **`ADMIN_LOGIN_SECRET` is gone.** Admin sign-in is now `/admin`, a plain
+  password page. A global install has no server `.env` where the 64-hex URL
+  secret could be set, so `/admin/<secret>` always returned 404 and the
+  dashboard was unreachable.
+- `/api/auth/login` and `/api/auth/status` no longer require the
+  `x-admin-login-secret` header; both are reachable from `/admin`.
+- Remote sign-in on a fresh install is rejected with `403` while the
+  compatibility default `123456` is in use. The built-in default is accepted
+  only from a local connection, so a reachable-but-unconfigured router cannot be
+  taken over with a known password. Set a strong `INITIAL_PASSWORD` (or change
+  the password locally) before exposing the port.
+- The default-password hint is rendered only when `/api/auth/status` reports
+  `showDefaultPassword`, which requires a local request, no stored password, and
+  a placeholder initial password.
+- Nothing issues the short-lived password-change cookie grant any more. Its
+  read-only side is untouched and still honoured: `dashboardGuard` lets a
+  `password_change` cookie reach `PATCH /api/settings`, and that route accepts
+  only `newPassword` plus the current password. The cookie now only exists if
+  something already put it in the browser.
+
+## Rename to laksana-router
+
+- The npm package, `bin`, updater package name and install commands, tray
+  auto-start labels, and the systemd/screen/tmux re-launch hints all use
+  `laksana-router`. `UPDATER_CONFIG`, `src/lib/updater/updater.js`, and
+  `/api/version` agree on one name so the in-app updater installs the package
+  that is actually running.
+- Release workflows, package validation and smoke scripts, and the docs
+  (README, `cli/README.md`, `DOCKER.md`, `docker-compose.yml`, `.env.example`,
+  and the gitbook pages) follow the rename.
+
+## Packaging
+
+- `cli/scripts/build-cli.js` no longer copies local-only directories into the
+  published bundle. Previous tarballs shipped `.fakehome` from a local smoke
+  run, including `jwt-secret`, `machine-id`, `auth/cli-secret`, and a test
+  SQLite database; those files are per-machine secrets and data and must never
+  ship. `customer-demo` and `node-compile-cache` are excluded for the same
+  reason.
+
+## Tests
+
+- `tests/unit/remote-password-bootstrap.test.js` covers the new behaviour: the
+  default is rejected remotely with no cookie issued, a configured
+  `INITIAL_PASSWORD` signs in, and the default-password hint appears only for a
+  local client on a fresh install.
+- `tests/unit/release-hardening.test.js` accepts CRLF workflow files (Windows
+  checkouts) and asserts the current CLI name, portal route, and Windows data
+  path.
+- Release evidence: `pnpm test` → 1972 passed, 23 failed. All 23 failures also
+  fail on the parent commit (Windows-only DATA_DIR path assertions, missing
+  `better_sqlite3.node`, and legacy upstream-branding assertions this fork has
+  already replaced); no new failure was introduced.
+  `npm run build --prefix cli`, `validate-package.cjs`, and
+  `smoke-package.cjs` pass. The built `cli/app/custom-server.js` serves `/admin`
+  with 200, reports `showDefaultPassword: true` for a local client, and accepts
+  the local default password.
+
 # v0.91.90 (2026-10-31)
 
 This release merges the remaining useful open pull requests and adds a
