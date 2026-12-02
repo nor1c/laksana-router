@@ -32,7 +32,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
-    "esbuild": "^0.20.2"
+    "esbuild": "^0.28.2"
   },
   "comment_name": "This name must stay in sync with UPDATER_CONFIG in src/shared/constants/config.js and the fallbacks in src/lib/updater/updater.js and src/app/api/version/route.js. A mismatch makes the in-app updater install a different package than the running CLI (update loops, data mismatches). Never revert it to 9router.",
   "comment_sqlite": "sql.js is bundled here, including sql-wasm.wasm, as the offline fallback. better-sqlite3 is installed into ~/.9router/runtime/node_modules lazily by cli.js when the server starts, avoiding an install-time native build.",
