@@ -46,8 +46,8 @@ describe("release hardening contracts", () => {
 
   it("keeps publication ordered after both package and image verification", () => {
     const workflow = read(".github/workflows/release.yml");
-    expect(workflow).toMatch(/publish-npm:\n\s+needs: \[check-branch, package-npm, build-and-verify-ghcr\]/);
-    expect(workflow).toMatch(/promote-ghcr:\n\s+needs: \[check-branch, build-and-verify-ghcr, package-npm, publish-npm\]/);
+    expect(workflow).toMatch(/publish-npm:\r?\n\s+needs: \[check-branch, package-npm, build-and-verify-ghcr\]/);
+    expect(workflow).toMatch(/promote-ghcr:\r?\n\s+needs: \[check-branch, build-and-verify-ghcr, package-npm, publish-npm\]/);
     expect(workflow).not.toMatch(/actions:\s+write/);
     expect(workflow).toMatch(/provenance: true/);
     expect(workflow).toMatch(/sbom: true/);
@@ -157,11 +157,11 @@ describe("release hardening contracts", () => {
     expect(cli.version).toBe(root.version);
   });
 
-  it("keeps landing onboarding copy on VansRouter, the current port, and the Windows data path", () => {
+  it("keeps landing onboarding copy on the current CLI name, portal route, and Windows data path", () => {
     const getStarted = read("src/app/landing/components/GetStarted.js");
     const navigation = read("src/app/landing/components/Navigation.js");
-    expect(getStarted).toContain("npx vansrouter");
-    expect(getStarted).toContain("http://localhost:20128/masuk");
+    expect(getStarted).toContain("npx laksana-router");
+    expect(getStarted).toContain("http://localhost:20128/portal");
     expect(getStarted).toContain("%APPDATA%\\9router\\db\\data.sqlite");
     expect(getStarted).not.toMatch(/\bVansAI\b/);
     expect(getStarted).not.toContain("npx VansRoute");

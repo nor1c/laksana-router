@@ -27,7 +27,7 @@ describe("Windows data root", () => {
   it("defaults the npm package name the updater installs to a real package", () => {
     const source = fs.readFileSync("src/lib/updater/updater.js", "utf8");
     const fallback = source.match(/UPDATER_PKG_NAME\s*\|\|\s*"([^"]+)"/)?.[1];
-    expect(fallback).toBe("vansrouter");
+    expect(fallback).toBe("laksana-router");
   });
 
   it("rejects a Unix DATA_DIR on Windows wherever the data root is resolved", () => {

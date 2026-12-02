@@ -59,12 +59,11 @@ const { PATCH } = await import("../../src/app/api/settings/route.js");
 
 const REMOTE_HEADERS = { "content-type": "application/json" };
 const STRONG = "a-long-random-password";
-const LOGIN_SECRET = "a".repeat(64);
 
-function loginRequest(body, secret = LOGIN_SECRET) {
+function loginRequest(body) {
   return new Request("https://router.example/api/auth/login", {
     method: "POST",
-    headers: { ...REMOTE_HEADERS, ...(secret && { "x-admin-login-secret": secret }) },
+    headers: REMOTE_HEADERS,
     body: JSON.stringify(body),
   });
 }
@@ -77,13 +76,12 @@ function settingsPatch(body) {
   });
 }
 
-describe("remote default-password bootstrap (no local shell required)", () => {
+describe("admin password login", () => {
   const originalNodeEnv = process.env.NODE_ENV;
   const originalInitial = process.env.INITIAL_PASSWORD;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubEnv("ADMIN_LOGIN_SECRET", LOGIN_SECRET);
     process.env.NODE_ENV = "production";
     delete process.env.INITIAL_PASSWORD;
     mocks.getSettings.mockResolvedValue({});
@@ -95,35 +93,40 @@ describe("remote default-password bootstrap (no local shell required)", () => {
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
     if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = originalNodeEnv;
     if (originalInitial === undefined) delete process.env.INITIAL_PASSWORD;
     else process.env.INITIAL_PASSWORD = originalInitial;
   });
 
-  it.each([null, "b".repeat(64)])("hides both admin endpoints when the URL secret is missing or incorrect (%s)", async (secret) => {
-    const request = loginRequest({ password: "123456" }, secret);
-    expect((await POST(request)).status).toBe(404);
-    expect((await getAuthStatus(request)).status).toBe(404);
-    expect(mocks.checkLock).not.toHaveBeenCalled();
-    expect(mocks.getSettings).not.toHaveBeenCalled();
-  });
-
-  it("keeps admin sign-in disabled until a secret is configured", async () => {
-    vi.stubEnv("ADMIN_LOGIN_SECRET", "");
-    expect((await POST(loginRequest({ password: "123456" }))).status).toBe(404);
-  });
-
-  it("issues a password-change-only grant instead of a hard 403 lockout", async () => {
+  it("rejects the built-in default remotely without issuing any cookie", async () => {
     const response = await POST(loginRequest({ password: "123456" }));
-    const body = await response.json();
+    expect(response.status).toBe(403);
+    expect(mocks.setPasswordChangeCookie).not.toHaveBeenCalled();
+    expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
+  });
 
-    // The operator must be able to continue: 200 + explicit mustChangePassword.
+  it("signs in remotely with a configured initial password", async () => {
+    process.env.INITIAL_PASSWORD = STRONG;
+    const response = await POST(loginRequest({ password: STRONG }));
     expect(response.status).toBe(200);
-    expect(body).toMatchObject({ success: true, mustChangePassword: true });
-    expect(mocks.setPasswordChangeCookie).toHaveBeenCalledTimes(1);
-    // Critically: this must NOT be a full dashboard session.
+    expect(mocks.setDashboardAuthCookie).toHaveBeenCalledTimes(1);
+  });
+
+  it("only shows the default-password hint to a local client on a fresh install", async () => {
+    const request = new Request("https://router.example/api/auth/status");
+    expect(await (await getAuthStatus(request)).json()).toMatchObject({ showDefaultPassword: false });
+    mocks.isLocalRequest.mockReturnValue(true);
+    expect(await (await getAuthStatus(request)).json()).toMatchObject({ showDefaultPassword: true });
+    process.env.INITIAL_PASSWORD = STRONG;
+    expect(await (await getAuthStatus(request)).json()).toMatchObject({ showDefaultPassword: false });
+  });
+
+  it("returns a retry interval when login is locked", async () => {
+    mocks.checkLock.mockReturnValue({ locked: true, retryAfter: 30 });
+    const response = await POST(loginRequest({ password: STRONG }));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
     expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
   });
 
@@ -138,6 +141,7 @@ describe("remote default-password bootstrap (no local shell required)", () => {
   });
 
   it("does not issue the grant for a wrong password", async () => {
+    mocks.getSettings.mockResolvedValue({ password: `hashed:${STRONG}` });
     const response = await POST(loginRequest({ password: "wrong-password" }));
 
     expect(response.status).toBe(401);
@@ -155,18 +159,7 @@ describe("remote default-password bootstrap (no local shell required)", () => {
     expect(mocks.setPasswordChangeCookie).not.toHaveBeenCalled();
   });
 
-  // Docker NATs host traffic to the container gateway, so a host operator hits
-  // the published port as a "remote" peer. They must still get a usable path.
-  it("grants the password change to any non-local default-password login", async () => {
-    mocks.isHostGatewayPeer.mockReturnValue(true);
 
-    const response = await POST(loginRequest({ password: "123456" }));
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ mustChangePassword: true });
-    expect(mocks.setPasswordChangeCookie).toHaveBeenCalledTimes(1);
-    expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
-  });
 });
 
 describe("password-change grant is only good for changing the password", () => {
