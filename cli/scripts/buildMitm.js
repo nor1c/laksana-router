@@ -54,6 +54,13 @@ async function buildEntry(entry) {
 }
 
 async function run() {
+  // Forks without the MITM feature keep no src/mitm sources; skip instead of failing the release build.
+  const missingSources = ENTRIES.filter((entry) => !fs.existsSync(path.join(appDir, "src", "mitm", entry)));
+  if (missingSources.length === ENTRIES.length) {
+    console.log(`⏭️  MITM sources absent (${missingSources.join(", ")}) — skipping MITM bundle`);
+    return;
+  }
+
   const flags = Object.entries(BUILD_CONFIG).filter(([, v]) => v).map(([k]) => k).join(", ");
   console.log(`⚙️  Config: ${flags}`);
 

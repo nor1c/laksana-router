@@ -14,6 +14,9 @@ const EXCLUDE_PATTERNS = [
   ".env*",          // Environment files (including .env.production)
   "*.log",          // Log files
   "tmp",            // Temp files
+  "node-compile-cache", // Node compile cache (per-machine, not shippable)
+  ".fakehome",      // Local smoke-test HOME/APPDATA (holds jwt/cli secrets + a test DB)
+  "customer-demo",  // Local demo data directory
   ".DS_Store",      // macOS files
 ];
 

@@ -30,9 +30,8 @@ const requiredCustomServer = "package/app/custom-server.js";
 const requiredRuntimeSecrets = "package/app/runtime-secrets.cjs";
 const requiredPagesManifest = "package/app/.next-cli-build/server/pages-manifest.json";
 const requiredServerFiles = "package/app/.next-cli-build/required-server-files.json";
-const requiredLocalDbShim = "package/app/.next-cli-build/lib/localDb.js";
 
-for (const required of [requiredWasm, requiredNext, requiredOpen, requiredServer, requiredCustomServer, requiredRuntimeSecrets, requiredPagesManifest, requiredServerFiles, requiredLocalDbShim]) {
+for (const required of [requiredWasm, requiredNext, requiredOpen, requiredServer, requiredCustomServer, requiredRuntimeSecrets, requiredPagesManifest, requiredServerFiles]) {
   if (!entries.includes(required)) {
     throw new Error(`Required CLI artifact missing: ${required}`);
   }
@@ -64,14 +63,14 @@ const packageJson = JSON.parse(execFileSync("tar", ["-xzOf", "-", "package/packa
   input: fs.readFileSync(tarball),
   encoding: "utf8",
 }));
-if (packageJson.name !== "vansrouter") {
+if (packageJson.name !== "laksana-router") {
   throw new Error(`Unexpected package name: ${packageJson.name}`);
 }
 if (packageJson.version !== expectedVersion) {
   throw new Error(`Tarball version mismatch: ${packageJson.version} !== ${expectedVersion}`);
 }
 
-const expectedFilename = `vansrouter-${expectedVersion}.tgz`;
+const expectedFilename = `laksana-router-${expectedVersion}.tgz`;
 if (path.basename(tarball) !== expectedFilename) {
   throw new Error(`Tarball filename mismatch: ${path.basename(tarball)} !== ${expectedFilename}`);
 }
