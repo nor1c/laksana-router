@@ -173,8 +173,8 @@ Any tool supporting OpenAI/Claude-compatible API works.
 
 Full docs, advanced setup, video tutorials & development guide:
 
-- **GitHub**: https://github.com/Vanszs/VansRouter
-- **Full README**: https://github.com/Vanszs/VansRouter/blob/main/README.md
+- **GitHub**: https://github.com/nor1c/laksana-router
+- **Full README**: https://github.com/nor1c/laksana-router/blob/main/README.md
 - **Website**: http://localhost:20128
 
 ---

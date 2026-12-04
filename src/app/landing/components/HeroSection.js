@@ -31,7 +31,7 @@ export default function HeroSection() {
             Get Started
           </button>
           <a 
-            href="https://github.com/Vanszs/VansRouter" 
+            href="https://github.com/nor1c/laksana-router"
             target="_blank" 
             rel="noopener noreferrer"
             className="flex h-12 items-center gap-2 rounded-lg bg-[#242017] px-8 text-base font-bold text-white transition-colors hover:bg-[#3a2f27]"
