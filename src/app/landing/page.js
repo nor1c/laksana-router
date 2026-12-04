@@ -63,7 +63,7 @@ export default function LandingPage() {
                 Start Free
               </button>
               <button type="button" 
-                onClick={() => window.open("https://github.com/Vanszs/VansRouter#readme", "_blank")}
+                onClick={() => window.open("https://github.com/nor1c/laksana-router#readme", "_blank")}
                 className="action-button h-14 w-full px-10 text-lg font-bold sm:w-auto"
               >
                 Read Documentation

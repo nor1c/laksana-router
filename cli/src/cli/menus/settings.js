@@ -62,6 +62,10 @@ async function showSettingsMenu(breadcrumb = []) {
       {
         label: "🔑 Set/Replace Dashboard Password",
         action: async () => { await resetPassword(); return true; }
+      },
+      {
+        label: "🔢 Set/Replace Dashboard PIN",
+        action: async () => { await resetAdminPin(); return true; }
       }
     ]
   });
@@ -125,6 +129,29 @@ async function resetPassword() {
     showStatus("Dashboard password updated", "success");
   } else {
     showStatus(`Failed to update password: ${result.error}`, "error");
+  }
+  await pause();
+}
+
+async function resetAdminPin() {
+  const newPin = await promptSecret("New dashboard PIN (exactly 6 digits): ");
+  if (!/^\d{6}$/.test(newPin || "")) {
+    showStatus("PIN must be exactly 6 digits", "error");
+    await pause();
+    return;
+  }
+  const confirmation = await promptSecret("Confirm new PIN: ");
+  if (newPin !== confirmation) {
+    showStatus("PINs do not match", "error");
+    await pause();
+    return;
+  }
+
+  const result = await api.resetAdminPin(newPin);
+  if (result.success) {
+    showStatus("Dashboard PIN updated", "success");
+  } else {
+    showStatus(`Failed to update PIN: ${result.error}`, "error");
   }
   await pause();
 }

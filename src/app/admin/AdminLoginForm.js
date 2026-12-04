@@ -5,10 +5,15 @@ import Link from "next/link";
 import { APP_CONFIG } from "@/shared/constants/config.js";
 import { CUSTOMER_LOGIN_PATH } from "@/shared/constants/customerPortal.js";
 import { useState, useEffect } from "react";
-import { Card, Button, Input } from "@/shared/components";
+// Imported per module, not from the shared barrel: this route is the first
+// paint for an unauthenticated visitor, so it must not pull the whole barrel.
+import Card from "@/shared/components/Card";
+import Button from "@/shared/components/Button";
+import Input from "@/shared/components/Input";
 
 export default function AdminLoginForm() {
   const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [resetHint, setResetHint] = useState("");
   const [retryAfter, setRetryAfter] = useState(0);
@@ -59,7 +64,7 @@ export default function AdminLoginForm() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, pin }),
       });
 
       if (res.ok) {
@@ -83,7 +88,7 @@ export default function AdminLoginForm() {
         <div className="text-center mb-8">
           <Image src="/favicon.svg" alt="" width={44} height={44} className="mx-auto mb-3" />
           <h1 className="text-3xl font-bold text-primary mb-2">{APP_CONFIG.name}</h1>
-          <p className="text-text-muted">Enter your password to access the dashboard</p>
+          <p className="text-text-muted">Enter your password and admin PIN to access the dashboard</p>
         </div>
 
         <Card>
@@ -98,6 +103,17 @@ export default function AdminLoginForm() {
                 required
                 autoFocus
               />
+              <label className="text-sm font-medium mt-2">Admin PIN</label>
+              <Input
+                type="password"
+                placeholder="Enter 6-digit PIN"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={6}
+                required
+              />
               {error && <p className="text-xs text-red-500">{error}</p>}
               {retryAfter > 0 && (
                 <p className="text-xs text-amber-600 dark:text-amber-400">
@@ -106,7 +122,7 @@ export default function AdminLoginForm() {
               )}
               {resetHint && (
                 <p className="text-xs text-text-muted">
-                  Forgot password? Open <code className="bg-sidebar px-1 rounded">laksana-router</code> CLI on the host → <b>Settings</b> → <b>Set/Replace Dashboard Password</b>.
+                  Forgot password or PIN? Open <code className="bg-sidebar px-1 rounded">laksana-router</code> CLI on the host → <b>Settings</b> → <b>Set/Replace Dashboard Password</b> or <b>Set/Replace Dashboard PIN</b>.
                 </p>
               )}
             </div>

@@ -434,6 +434,15 @@ async function resetPassword(newPassword) {
   return makeRequest("POST", "/api/auth/reset-password", { newPassword });
 }
 
+/**
+ * Set a replacement 6-digit dashboard admin PIN.
+ * @param {string} newPin
+ * @returns {Promise<Object>} { success }
+ */
+async function resetAdminPin(newPin) {
+  return makeRequest("POST", "/api/auth/reset-password", { newPin });
+}
+
 // ============================================================================
 // MODELS API
 // ============================================================================
@@ -554,6 +563,7 @@ module.exports = {
   getSettings,
   updateSettings,
   resetPassword,
+  resetAdminPin,
   
   // Tunnel
   getTunnelStatus,

@@ -10,6 +10,9 @@ export default function ProfilePage() {
   const [passwords, setPasswords] = useState({ current: "", new: "", confirm: "" });
   const [passStatus, setPassStatus] = useState({ type: "", message: "" });
   const [passLoading, setPassLoading] = useState(false);
+  const [pinForm, setPinForm] = useState({ current: "", currentPin: "", pin: "", confirm: "" });
+  const [pinStatus, setPinStatus] = useState({ type: "", message: "" });
+  const [pinLoading, setPinLoading] = useState(false);
   const [dbLoading, setDbLoading] = useState(false);
   const [dbStatus, setDbStatus] = useState({ type: "", message: "" });
   const [dbAuth, setDbAuth] = useState({ open: false, mode: "", password: "" });
@@ -60,6 +63,47 @@ export default function ProfilePage() {
       setPassStatus({ type: "error", message: "An error occurred" });
     } finally {
       setPassLoading(false);
+    }
+  };
+
+  const handlePinChange = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(pinForm.pin)) {
+      setPinStatus({ type: "error", message: "PIN must be exactly 6 digits" });
+      return;
+    }
+    if (pinForm.pin !== pinForm.confirm) {
+      setPinStatus({ type: "error", message: "PINs do not match" });
+      return;
+    }
+
+    setPinLoading(true);
+    setPinStatus({ type: "", message: "" });
+
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: pinForm.current,
+          currentPin: pinForm.currentPin,
+          newPin: pinForm.pin,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setPinStatus({ type: "success", message: "Admin PIN updated successfully" });
+        setSettings((prev) => ({ ...prev, hasCustomAdminPin: true }));
+        setPinForm({ current: "", currentPin: "", pin: "", confirm: "" });
+      } else {
+        setPinStatus({ type: "error", message: data.error || "Failed to update PIN" });
+      }
+    } catch (err) {
+      setPinStatus({ type: "error", message: "An error occurred" });
+    } finally {
+      setPinLoading(false);
     }
   };
 
@@ -318,6 +362,86 @@ export default function ProfilePage() {
                 <div className="pt-2">
                   <Button type="submit" variant="primary" loading={passLoading} className="w-full sm:w-auto">
                     {settings.hasPassword ? "Update Password" : "Set Password"}
+                  </Button>
+                </div>
+              </form>
+            )}
+            {settings.requireLogin === true && (
+              <form onSubmit={handlePinChange} className="flex flex-col gap-4 pt-4 border-t border-border/50">
+                <div>
+                  <p className="font-medium text-sm sm:text-base">Admin PIN</p>
+                  <p className="text-xs sm:text-sm text-text-muted">
+                    Required together with the password when signing in to the dashboard.
+                  </p>
+                  {!settings.hasCustomAdminPin && !loading && (
+                    <p className="text-xs sm:text-sm text-amber-600 dark:text-amber-400 mt-1">
+                      Default PIN <code className="bg-sidebar px-1 rounded">123456</code> is in use. Change it before exposing the dashboard.
+                    </p>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs sm:text-sm font-medium">Current Password</label>
+                    <Input
+                      type="password"
+                      placeholder="Enter current password"
+                      value={pinForm.current}
+                      onChange={(e) => setPinForm({ ...pinForm, current: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs sm:text-sm font-medium">Current PIN</label>
+                    <Input
+                      type="password"
+                      placeholder="Current 6-digit PIN"
+                      value={pinForm.currentPin}
+                      onChange={(e) => setPinForm({ ...pinForm, currentPin: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={6}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs sm:text-sm font-medium">New PIN</label>
+                    <Input
+                      type="password"
+                      placeholder="6 digits"
+                      value={pinForm.pin}
+                      onChange={(e) => setPinForm({ ...pinForm, pin: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={6}
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label className="text-xs sm:text-sm font-medium">Confirm New PIN</label>
+                    <Input
+                      type="password"
+                      placeholder="Confirm 6-digit PIN"
+                      value={pinForm.confirm}
+                      onChange={(e) => setPinForm({ ...pinForm, confirm: e.target.value.replace(/\D/g, "").slice(0, 6) })}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={6}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {pinStatus.message && (
+                  <p className={`text-xs sm:text-sm ${pinStatus.type === "error" ? "text-red-500" : "text-green-500"}`}>
+                    {pinStatus.message}
+                  </p>
+                )}
+
+                <div className="pt-2">
+                  <Button type="submit" variant="primary" loading={pinLoading} className="w-full sm:w-auto">
+                    Update PIN
                   </Button>
                 </div>
               </form>

@@ -14,33 +14,41 @@ import {
 import Card from "@/shared/components/Card";
 import { fmtTokens } from "./format";
 
-const COLORS = ["#6366f1", "#14b8a6", "#f59e0b", "#ef4444", "#8b5cf6"];
+const COLORS = ["#6366f1", "#14b8a6", "#f59e0b", "#ef4444", "#8b5cf6", "#06b6d4", "#10b981", "#f97316"];
+const MAX_MODELS = 8;
 
-const truncate = (s, max = 22) => (s && s.length > max ? s.slice(0, max) + "…" : s || "");
+const truncate = (s, max = 24) => (s && s.length > max ? s.slice(0, max) + "…" : s || "");
+
+// byModel is keyed by "model (provider)", so the same model served by two
+// providers would otherwise draw two bars with an identical label.
+export function buildModelChartData(byModel, viewMode) {
+  if (!byModel) return [];
+  const totals = new Map();
+  for (const data of Object.values(byModel)) {
+    const name = data?.rawModel || "Unknown";
+    const entry = totals.get(name) || { name, tokens: 0, requests: 0 };
+    entry.tokens += (data?.promptTokens || 0) + (data?.completionTokens || 0);
+    entry.requests += data?.requests || 0;
+    totals.set(name, entry);
+  }
+  return [...totals.values()]
+    .filter((d) => d[viewMode] > 0)
+    .sort((a, b) => b[viewMode] - a[viewMode])
+    .slice(0, MAX_MODELS)
+    .map((d) => ({ ...d, label: truncate(d.name) }));
+}
 
 export default function TopModelsChart({ byModel }) {
   const [viewMode, setViewMode] = useState("tokens");
 
-  const chartData = useMemo(() => {
-    if (!byModel) return [];
-    return Object.values(byModel)
-      .map((data) => ({
-        name: truncate(data.rawModel || "Unknown"),
-        tokens: (data.promptTokens || 0) + (data.completionTokens || 0),
-        requests: data.requests || 0,
-      }))
-      .filter((d) => d[viewMode] > 0)
-      .sort((a, b) => b[viewMode] - a[viewMode])
-      .slice(0, 5);
-  }, [byModel, viewMode]);
+  const chartData = useMemo(() => buildModelChartData(byModel, viewMode), [byModel, viewMode]);
 
   const fmt = viewMode === "tokens" ? fmtTokens : String;
   const label = viewMode === "tokens" ? "Tokens" : "Requests";
 
   return (
     <Card className="flex min-w-0 flex-col gap-3 p-3 sm:p-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-text-muted uppercase tracking-wide">Top Models</span>
+      <div className="flex justify-end">
         <div className="choice-group grid grid-cols-2 items-center gap-1">
           <button type="button"
             onClick={() => setViewMode("tokens")}
@@ -62,8 +70,8 @@ export default function TopModelsChart({ byModel }) {
       {!chartData.length ? (
         <div className="h-44 flex items-center justify-center text-text-muted text-sm">No model usage yet</div>
       ) : (
-        <ResponsiveContainer width="100%" height={180}>
-          <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 40, left: 4, bottom: 4 }}>
+        <ResponsiveContainer width="100%" height={Math.max(180, chartData.length * 34)}>
+          <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
             <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.1} horizontal={false} />
             <XAxis
               type="number"
@@ -74,11 +82,11 @@ export default function TopModelsChart({ byModel }) {
             />
             <YAxis
               type="category"
-              dataKey="name"
+              dataKey="label"
               tick={{ fontSize: 10, fill: "currentColor", fillOpacity: 0.7 }}
               tickLine={false}
               axisLine={false}
-              width={90}
+              width={140}
             />
             <Tooltip
               contentStyle={{
@@ -87,6 +95,7 @@ export default function TopModelsChart({ byModel }) {
                 borderRadius: "8px",
                 fontSize: "12px",
               }}
+              labelFormatter={(_, payload) => payload?.[0]?.payload?.name ?? ""}
               formatter={(value) => [fmt(value), label]}
             />
             <Bar dataKey={viewMode} radius={[0, 4, 4, 0]}>

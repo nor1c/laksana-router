@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/localDb", () => ({
   getApiKeys: mocks.getApiKeys,
+  // ping.js resolves an internal key with validateApiKey before calling out.
+  validateApiKey: vi.fn(async () => ({ id: "internal", name: "internal" })),
 }));
 
 vi.mock("@/shared/utils/machineId", () => ({

@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { getInitialPassword, isPlaceholderPassword } from "@/lib/auth/password";
+import { verifyAdminPin } from "@/lib/auth/adminPin";
 import { getSettings } from "@/lib/localDb";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { setDashboardAuthCookie } from "@/lib/auth/dashboardSession";
-import { checkLock, recordFail, recordSuccess, getClientIp } from "@/lib/auth/loginLimiter";
+import { getClientIp } from "@/lib/auth/loginLimiter";
+import { getAdminLoginLock, recordAdminLoginFailure, clearAdminLoginFailures } from "@/lib/auth/adminLoginGuard";
 import { isLocalRequest } from "@/dashboardGuard";
 
-const RESET_HINT = "Forgot password? Use the laksana-router CLI on the host to set a new dashboard password.";
+const RESET_HINT = "Forgot password or PIN? Use the laksana-router CLI on the host to set a new dashboard password or PIN.";
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 function isTunnelRequest(request, settings) {
@@ -20,7 +22,7 @@ function isTunnelRequest(request, settings) {
 export async function POST(request) {
   try {
     const ip = getClientIp(request);
-    const lock = checkLock(ip);
+    const lock = await getAdminLoginLock(ip);
     if (lock.locked) {
       return NextResponse.json(
         { error: `Too many failed attempts. Try again in ${lock.retryAfter}s. ${RESET_HINT}`, retryAfter: lock.retryAfter, resetHint: RESET_HINT },
@@ -28,7 +30,7 @@ export async function POST(request) {
       );
     }
 
-    const { password } = await request.json();
+    const { password, pin } = await request.json();
     const settings = await getSettings();
 
     // Block login via tunnel/tailscale if dashboard access is disabled
@@ -39,12 +41,9 @@ export async function POST(request) {
     const storedHash = settings.password;
     const initialPassword = getInitialPassword();
 
-    let isValid = false;
-    if (storedHash) {
-      isValid = await bcrypt.compare(password, storedHash);
-    } else {
+    if (!storedHash) {
       if (!initialPassword) {
-        return Response.json(
+        return NextResponse.json(
           { error: "INITIAL_PASSWORD must be 123456 or a strong value before login" },
           { status: 503, headers: NO_STORE_HEADERS },
         );
@@ -55,11 +54,16 @@ export async function POST(request) {
           { status: 403, headers: NO_STORE_HEADERS },
         );
       }
-      isValid = password === initialPassword;
     }
 
-    if (isValid) {
-      recordSuccess(ip);
+    const passwordValid = storedHash
+      ? typeof password === "string" && (await bcrypt.compare(password, storedHash))
+      : password === initialPassword;
+    // Both factors must match: the password and the 6-digit admin PIN.
+    const pinValid = await verifyAdminPin(pin, settings);
+
+    if (passwordValid && pinValid) {
+      await clearAdminLoginFailures(ip);
       const cookieStore = await cookies();
 
       await setDashboardAuthCookie(cookieStore, request);
@@ -67,16 +71,15 @@ export async function POST(request) {
       return NextResponse.json({ success: true, mustChangePassword: false }, { headers: NO_STORE_HEADERS });
     }
 
-    const { remainingBeforeLock } = recordFail(ip);
-    const postLock = checkLock(ip);
-    if (postLock.locked) {
+    const failure = await recordAdminLoginFailure(ip);
+    if (failure.locked) {
       return NextResponse.json(
-        { error: `Too many failed attempts. Try again in ${postLock.retryAfter}s. ${RESET_HINT}`, retryAfter: postLock.retryAfter, resetHint: RESET_HINT },
-        { status: 429, headers: { "Retry-After": String(postLock.retryAfter) } }
+        { error: `Too many failed attempts. This IP is blocked for 24 hours. ${RESET_HINT}`, retryAfter: failure.retryAfter, resetHint: RESET_HINT },
+        { status: 429, headers: { "Retry-After": String(failure.retryAfter) } }
       );
     }
     return NextResponse.json(
-      { error: `Invalid password. ${remainingBeforeLock} attempt(s) left before lockout.`, remainingBeforeLock },
+      { error: `Invalid password or PIN. ${failure.remainingBeforeLock} attempt(s) left before this IP is blocked.`, remainingBeforeLock: failure.remainingBeforeLock },
       { status: 401 }
     );
   } catch (error) {
