@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useNotificationStore } from "@/store/notificationStore";
 import Sidebar from "../Sidebar";
 import Header from "../Header";
+import UpdateNotice from "../UpdateNotice";
 
 
 function getToastStyle(type) {
@@ -98,6 +99,7 @@ export default function DashboardLayout({ children }) {
       {/* Main content */}
       <main className="flex flex-col flex-1 h-full min-w-0 relative transition-colors duration-300 isolate">
         <Header key={pathname} onMenuClick={() => setSidebarOpen(true)} />
+        <UpdateNotice />
         <div className={`flex-1 overflow-y-auto custom-scrollbar ${pathname === "/dashboard/basic-chat" ? "" : pathname === "/dashboard/usage" ? "px-6 pb-6 lg:px-10 lg:pb-10" : "p-6 lg:p-10"} ${pathname === "/dashboard/basic-chat" ? "flex flex-col overflow-hidden" : ""}`}>
           <div className={`${pathname === "/dashboard/basic-chat" ? "flex-1 w-full h-full flex flex-col" : pathname === "/dashboard/usage" ? "max-w-7xl mx-auto pt-6 lg:pt-10" : "max-w-7xl mx-auto"}`}>{children}</div>
         </div>

@@ -80,7 +80,9 @@ async function getLatestVersionCached() {
   return versionCache.inFlight;
 }
 
-export async function GET() {
+// Shared with /api/version/update so the dashboard banner and the version
+// endpoint can never disagree about which release is newer.
+export async function getVersionInfo() {
   // Release smoke tests set this flag so version verification never depends on
   // the public npm registry. Normal server requests retain update checks.
   const skipUpdateCheck = process.env.VANSROUTER_SKIP_UPDATE_CHECK === "1"
@@ -91,10 +93,14 @@ export async function GET() {
   const currentVersion = pkg.version;
   const hasUpdate = latestVersion ? compareVersions(latestVersion, currentVersion) > 0 : false;
 
-  return Response.json({
+  return {
     currentVersion,
     latestVersion,
     hasUpdate,
     buildId: process.env.RELEASE_BUILD_ID || null,
-  });
+  };
+}
+
+export async function GET() {
+  return Response.json(await getVersionInfo());
 }
