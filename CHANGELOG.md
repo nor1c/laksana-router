@@ -1,3 +1,114 @@
+# v0.91.92 (2026-12-04)
+
+Adds a second factor to dashboard sign-in, replaces the in-memory login
+throttle with a persistent block, reworks the usage "By model" chart, and
+finishes the Laksana Router rename in the remaining links and CLI strings.
+
+## Two-factor dashboard sign-in
+
+- **A 6-digit admin PIN is now required together with the password.**
+  `/api/auth/login` accepts `{ password, pin }` and issues the dashboard cookie
+  only when both match. The PIN is verified by `src/lib/auth/adminPin.js`,
+  stored as a bcrypt hash in `settings.adminPinHash`, and the exact-length
+  numeric check rejects anything that is not six digits.
+- The compatibility default is `123456` and it is used until an operator sets
+  their own PIN, so an existing install still signs in after upgrading. The
+  profile page shows a warning while the default is in use, and `GET
+  /api/settings` reports `hasCustomAdminPin` so the dashboard can tell the two
+  states apart without exposing the hash.
+- `adminPinHash` is in `PROTECTED_SETTING_KEYS` and is stripped from every
+  settings response, so the PIN cannot be mass-assigned or read back. Changing
+  it via `PATCH /api/settings` requires the current password **and** the current
+  PIN, which stops a hijacked session from silently replacing the second factor.
+- Recovery is local-only, like the password: `POST /api/auth/reset-password`
+  now accepts `newPin` (or `newPassword`, or both) and is reachable only from the
+  host. The CLI adds **Settings → Set/Replace Dashboard PIN** for the same
+  operation on a headless box.
+- Both factors are checked in one comparison step, so a wrong password and a
+  wrong PIN produce the same `401` message and the same attempt counter.
+
+## Sign-in lockout
+
+- The admin route no longer uses the shared in-memory limiter. Failures are
+  recorded through `src/lib/auth/adminLoginGuard.js` in the `kv` table (scope
+  `authLoginBlocks`), so **three wrong password/PIN attempts from one IP block
+  that IP for 24 hours** and a process restart no longer clears an active
+  block.
+- Counter updates run inside a `kv` transaction in
+  `src/lib/db/repos/authBlocksRepo.js`, so concurrent failures cannot overwrite
+  each other's increments and a parallel batch cannot dodge the block. A
+  successful sign-in clears the counter for that IP.
+- Expired records are dropped on read, and a failure older than the block window
+  starts a fresh count instead of inheriting a stale one.
+- `src/lib/auth/loginLimiter.js` is untouched and still used by the customer
+  portal session route.
+
+## Usage charts
+
+- The overview gains a lazy **By model** section (`#usage-by-model`) that mounts
+  only when it scrolls into view, matching the existing provider and topology
+  panels.
+- `TopModelsChart` now aggregates one bar per model across providers instead of
+  splitting the same model by the provider in its `byModel` key, shows up to
+  eight models instead of five, keeps the full model name in the tooltip while
+  truncating only the axis label, and grows the chart height with the bar count
+  so eight bars stay readable. Its aggregation is a pure, exported
+  `buildModelChartData` helper.
+
+## Rename and links
+
+- Remaining `Vanszs/VansRouter` links are now `nor1c/laksana-router`: the
+  landing page hero and "Read Documentation" button, navigation (desktop and
+  mobile), footer, the gitbook fallback title, `cli/README.md`, and the skill
+  metadata in `src/shared/constants/skills.js`.
+- CLI user-facing strings follow the product name: tray tooltip and menu title,
+  background/tray startup messages, terminal UI title and breadcrumb, the Linux
+  desktop entry, the CLI build log line, and the tray `icon.ico` / `icon.png`
+  assets.
+- `src/app/admin/AdminLoginForm.js` imports `Card`, `Button`, and `Input`
+  individually instead of through `@/shared/components`, so the unauthenticated
+  login route no longer pulls the shared barrel into its bundle.
+
+## Tests
+
+- New `tests/unit/admin-pin-login.test.js` (5 tests): default PIN accepted on a
+  fresh install and a wrong one rejected, PIN change from settings works and
+  never returns the stored hash, three failures block the IP for 24 hours,
+  concurrent failures are counted atomically, and a successful sign-in clears
+  the counter.
+- New `tests/unit/top-models-chart.test.js` (8 tests): one bar per model across
+  providers, ranking by the selected measure with an eight-model cap, models
+  without usage dropped, truncated labels with full tooltip names, empty series,
+  mount without data, mount with data, and the lazy wiring into the overview.
+- `tests/unit/remote-password-bootstrap.test.js` follows the new `login`
+  contract: the admin guard mocks, `{ password, pin }` requests, and the `429`
+  path now come from `getAdminLoginLock`.
+- Three suites that were failing against code this fork had already replaced no
+  longer fail, and now assert the current behaviour instead of removed strings:
+  `post-merge-verification` reads the layout title through `APP_CONFIG.name`,
+  matches the current combo skip in `api/v1/models`, and checks the API-key
+  requirement where it is actually enforced (`dashboardGuard`);
+  `performance-boundaries` reads the admin login form and the `/admin/:path*`
+  header rule instead of the removed `/masuk` route; `model-test-routing` mocks
+  `validateApiKey`, which `api/models/test/ping.js` needs to resolve its internal
+  key.
+- Release evidence on Windows, Node 25.9.0: `pnpm test` → 1998 passed, 13
+  failed, 41 skipped of 2052. The parent commit scored 1972 passed / 23 failed on
+  the same machine, and every remaining failure is Windows-mechanism only: 7
+  `legacy-volume-migration` cases hit `EPERM: operation not permitted, fsync` on
+  the read-only handle that `docker/migrate-legacy-volume.cjs` fsyncs (valid on
+  POSIX, rejected by Windows), the temp-directory cleanup in
+  `provider-nodes-create` / `provider-priority-isolated` / `request-details-tab`
+  hits `EPERM`, and `runtime-paths` / `runtime-log-paths` compare POSIX literals
+  against `path.join` output. Those five suites were not run on Linux for this
+  release: this machine has neither Docker nor WSL, so the Ubuntu `Validate`
+  check is the first place they execute.
+- `pnpm run build` succeeds. `pnpm cli:pack` produces
+  `laksana-router-0.91.92.tgz` (42.6 MB, 9565 files, integrity
+  `sha512-yOYfYOICLJOki…3wG7PnN5s742g==`), `validate-package.cjs` and
+  `smoke-package.cjs` both pass, and the extracted artifact starts its bundled
+  server, answers over HTTP, creates SQLite, and migrates a legacy `db.json`.
+
 # v0.91.91 (2026-12-02)
 
 Rebrands the fork to `laksana-router` and removes the private admin URL secret,
