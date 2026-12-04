@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import bcrypt from "bcryptjs";
 import { getInitialPassword, isStrongInitialPassword } from "@/lib/auth/password";
-import { verifyDashboardAuthToken, verifyPasswordChangeToken } from "@/lib/auth/dashboardSession";
+import { hasCustomAdminPin, hashAdminPin, isValidAdminPin, verifyAdminPin, ADMIN_PIN_LENGTH } from "@/lib/auth/adminPin";
+import { verifyDashboardAuthToken, verifyDashboardPassword, verifyPasswordChangeToken } from "@/lib/auth/dashboardSession";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -13,7 +14,7 @@ const SETTINGS_RESPONSE_HEADERS = {
 };
 
 // Secrets must never be mass-assigned from request body (CWE-915)
-const PROTECTED_SETTING_KEYS = ["password", "mitmSudoEncrypted"];
+const PROTECTED_SETTING_KEYS = ["password", "adminPinHash", "mitmSudoEncrypted"];
 
 // The password-change grant may touch these keys and nothing else.
 const GRANT_ALLOWED_KEYS = new Set(["newPassword", "currentPassword"]);
@@ -21,7 +22,7 @@ const GRANT_ALLOWED_KEYS = new Set(["newPassword", "currentPassword"]);
 export async function GET() {
   try {
     const settings = await getSettings();
-    const { password, mitmSudoEncrypted, ...safeSettings } = settings;
+    const { password, adminPinHash, mitmSudoEncrypted, ...safeSettings } = settings;
     
     const enableRequestLogs = process.env.ENABLE_REQUEST_LOGS === "true";
 
@@ -29,7 +30,8 @@ export async function GET() {
     return NextResponse.json({ 
       ...safeSettings, 
       enableRequestLogs,
-      hasPassword: !!password
+      hasPassword: !!password,
+      hasCustomAdminPin: hasCustomAdminPin(settings)
     }, { headers: SETTINGS_RESPONSE_HEADERS });
   } catch (error) {
     console.log("Error getting settings:", error);
@@ -40,6 +42,8 @@ export async function GET() {
 export async function PATCH(request) {
   try {
     const body = await request.json();
+    // Proof for a PIN change. Captured before the strip loop and never persisted.
+    const currentPin = body.currentPin;
 
     // A password-change grant (fresh install, remote, default password) is not a
     // dashboard session: it exists only so the operator can replace that
@@ -72,6 +76,45 @@ export async function PATCH(request) {
       return NextResponse.json({ error: "New password must be at least 12 characters and not a placeholder" }, { status: 400 });
     }
 
+    // A 6-digit admin PIN is a second login factor; changing it re-authenticates
+    // the operator with both current factors, so a hijacked session plus a known
+    // password cannot silently replace the PIN.
+    if (body.newPin !== undefined) {
+      if (!isValidAdminPin(body.newPin)) {
+        return NextResponse.json(
+          { error: `Admin PIN must be exactly ${ADMIN_PIN_LENGTH} digits` },
+          { status: 400, headers: SETTINGS_RESPONSE_HEADERS },
+        );
+      }
+      if (!body.currentPassword) {
+        return NextResponse.json(
+          { error: "Current password required" },
+          { status: 400, headers: SETTINGS_RESPONSE_HEADERS },
+        );
+      }
+      if (!(await verifyDashboardPassword(body.currentPassword))) {
+        return NextResponse.json(
+          { error: "Invalid current password" },
+          { status: 401, headers: SETTINGS_RESPONSE_HEADERS },
+        );
+      }
+      if (!currentPin) {
+        return NextResponse.json(
+          { error: "Current PIN required" },
+          { status: 400, headers: SETTINGS_RESPONSE_HEADERS },
+        );
+      }
+      if (!(await verifyAdminPin(currentPin, await getSettings()))) {
+        return NextResponse.json(
+          { error: "Invalid current PIN" },
+          { status: 401, headers: SETTINGS_RESPONSE_HEADERS },
+        );
+      }
+      body.adminPinHash = await hashAdminPin(body.newPin);
+      delete body.newPin;
+      delete body.currentPin;
+    }
+
     if (body.newPassword) {
       const settings = await getSettings();
       const currentHash = settings.password;
@@ -101,8 +144,8 @@ export async function PATCH(request) {
 
     const settings = await updateSettings(body);
 
-    const { password, mitmSudoEncrypted, ...safeSettings } = settings;
-    return NextResponse.json(safeSettings, { headers: SETTINGS_RESPONSE_HEADERS });
+    const { password, adminPinHash, mitmSudoEncrypted, ...safeSettings } = settings;
+    return NextResponse.json({ ...safeSettings, hasCustomAdminPin: hasCustomAdminPin(settings) }, { headers: SETTINGS_RESPONSE_HEADERS });
   } catch (error) {
     console.log("Error updating settings:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

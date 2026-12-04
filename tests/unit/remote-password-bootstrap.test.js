@@ -3,9 +3,9 @@ import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
-  checkLock: vi.fn(),
-  recordFail: vi.fn(),
-  recordSuccess: vi.fn(),
+  getAdminLoginLock: vi.fn(),
+  recordAdminLoginFailure: vi.fn(),
+  clearAdminLoginFailures: vi.fn(),
   getClientIp: vi.fn(() => "203.0.113.10"),
   isLocalRequest: vi.fn(() => false),
   isHostGatewayPeer: vi.fn(() => false),
@@ -28,10 +28,12 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("@/lib/auth/loginLimiter", () => ({
-  checkLock: mocks.checkLock,
-  recordFail: mocks.recordFail,
-  recordSuccess: mocks.recordSuccess,
   getClientIp: mocks.getClientIp,
+}));
+vi.mock("@/lib/auth/adminLoginGuard", () => ({
+  getAdminLoginLock: mocks.getAdminLoginLock,
+  recordAdminLoginFailure: mocks.recordAdminLoginFailure,
+  clearAdminLoginFailures: mocks.clearAdminLoginFailures,
 }));
 vi.mock("@/dashboardGuard", () => ({
   isLocalRequest: mocks.isLocalRequest,
@@ -85,9 +87,9 @@ describe("admin password login", () => {
     process.env.NODE_ENV = "production";
     delete process.env.INITIAL_PASSWORD;
     mocks.getSettings.mockResolvedValue({});
-    mocks.checkLock.mockReturnValue({ locked: false });
-    mocks.recordSuccess.mockReturnValue({});
-    mocks.recordFail.mockReturnValue({ remainingBeforeLock: 3 });
+    mocks.getAdminLoginLock.mockResolvedValue({ locked: false });
+    mocks.clearAdminLoginFailures.mockResolvedValue(undefined);
+    mocks.recordAdminLoginFailure.mockResolvedValue({ locked: false, retryAfter: 0, remainingBeforeLock: 2 });
     mocks.updateSettings.mockImplementation(async (next) => next);
     mocks.isLocalRequest.mockReturnValue(false);
   });
@@ -106,9 +108,9 @@ describe("admin password login", () => {
     expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
   });
 
-  it("signs in remotely with a configured initial password", async () => {
+  it("signs in remotely with a configured initial password and the default PIN", async () => {
     process.env.INITIAL_PASSWORD = STRONG;
-    const response = await POST(loginRequest({ password: STRONG }));
+    const response = await POST(loginRequest({ password: STRONG, pin: "123456" }));
     expect(response.status).toBe(200);
     expect(mocks.setDashboardAuthCookie).toHaveBeenCalledTimes(1);
   });
@@ -123,8 +125,8 @@ describe("admin password login", () => {
   });
 
   it("returns a retry interval when login is locked", async () => {
-    mocks.checkLock.mockReturnValue({ locked: true, retryAfter: 30 });
-    const response = await POST(loginRequest({ password: STRONG }));
+    mocks.getAdminLoginLock.mockResolvedValue({ locked: true, retryAfter: 30 });
+    const response = await POST(loginRequest({ password: STRONG, pin: "123456" }));
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("30");
     expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
@@ -133,7 +135,7 @@ describe("admin password login", () => {
   it("still hands out a full session once the placeholder is replaced", async () => {
     mocks.getSettings.mockResolvedValue({ password: `hashed:${STRONG}` });
 
-    const response = await POST(loginRequest({ password: STRONG }));
+    const response = await POST(loginRequest({ password: STRONG, pin: "123456" }));
 
     expect(response.status).toBe(200);
     expect(mocks.setDashboardAuthCookie).toHaveBeenCalledTimes(1);
@@ -142,17 +144,47 @@ describe("admin password login", () => {
 
   it("does not issue the grant for a wrong password", async () => {
     mocks.getSettings.mockResolvedValue({ password: `hashed:${STRONG}` });
-    const response = await POST(loginRequest({ password: "wrong-password" }));
+    const response = await POST(loginRequest({ password: "wrong-password", pin: "123456" }));
 
     expect(response.status).toBe(401);
     expect(mocks.setPasswordChangeCookie).not.toHaveBeenCalled();
     expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
   });
 
+  it("rejects a correct password with a wrong PIN", async () => {
+    mocks.getSettings.mockResolvedValue({ password: `hashed:${STRONG}` });
+
+    const response = await POST(loginRequest({ password: STRONG, pin: "000000" }));
+
+    expect(response.status).toBe(401);
+    expect(mocks.recordAdminLoginFailure).toHaveBeenCalledWith("203.0.113.10");
+    expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
+  });
+
+  it("rejects a correct password with no PIN", async () => {
+    mocks.getSettings.mockResolvedValue({ password: `hashed:${STRONG}` });
+
+    const response = await POST(loginRequest({ password: STRONG }));
+
+    expect(response.status).toBe(401);
+    expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
+  });
+
+  it("blocks the IP once the third failure is recorded", async () => {
+    mocks.getSettings.mockResolvedValue({ password: `hashed:${STRONG}` });
+    mocks.recordAdminLoginFailure.mockResolvedValue({ locked: true, retryAfter: 86400, remainingBeforeLock: 0 });
+
+    const response = await POST(loginRequest({ password: "wrong-password", pin: "000000" }));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("86400");
+    expect(mocks.setDashboardAuthCookie).not.toHaveBeenCalled();
+  });
+
   it("keeps the local flow free of the grant entirely", async () => {
     mocks.isLocalRequest.mockReturnValue(true);
 
-    const response = await POST(loginRequest({ password: "123456" }));
+    const response = await POST(loginRequest({ password: "123456", pin: "123456" }));
 
     expect(response.status).toBe(200);
     expect(mocks.setDashboardAuthCookie).toHaveBeenCalledTimes(1);
