@@ -1,11 +1,11 @@
 {
   "name": "laksana-router",
-  "version": "0.91.91",
+  "version": "0.91.92",
   "description": "Laksana Router CLI - Start and manage the Laksana Router server",
   "engines": {
     "node": ">=22.5.0"
   },
-  "repository": "https://github.com/Vanszs/VansRouter",
+  "repository": "https://github.com/nor1c/laksana-router",
   "bin": {
     "laksana-router": "./cli.js"
   },
