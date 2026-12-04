@@ -7,7 +7,7 @@ const read = (file) => fs.readFileSync(path.resolve(file), "utf8");
 
 describe("performance boundaries", () => {
   it("keeps the login route off the shared component barrel", () => {
-    const source = read("src/app/masuk/MasukClient.js");
+    const source = read("src/app/admin/AdminLoginForm.js");
     expect(source).not.toMatch(/from ["']@\/shared\/components["']/);
     expect(source).toContain('from "@/shared/components/Card"');
     expect(source).toContain('from "@/shared/components/Button"');
@@ -24,7 +24,7 @@ describe("performance boundaries", () => {
     const headers = await nextConfig.headers();
     const valueFor = (source) => headers.find((entry) => entry.source === source)?.headers?.[0]?.value;
     expect(valueFor("/dashboard/:path*")).toBe("private, no-store");
-    expect(valueFor("/masuk")).toBe("private, no-store");
+    expect(valueFor("/admin/:path*")).toBe("private, no-store");
     expect(valueFor("/landing")).toContain("s-maxage=300");
     expect(valueFor("/providers/:path*")).toContain("max-age=86400");
     expect(valueFor("/providers/:path*")).not.toContain("immutable");

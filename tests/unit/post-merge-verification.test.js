@@ -76,16 +76,19 @@ describe("Post-merge: models/route.js ACL filter preserved", () => {
   it("GET handler filters models by provider and excludes saved combos", () => {
     const getHandler = src.slice(src.indexOf("export async function GET(request)"));
     expect(getHandler).toContain("isProviderAllowed(apiKeyInfo");
-    expect(getHandler).toContain('model.owned_by !== "combo"');
+    // Saved combos are skipped before the provider filter; the ACL loop must not
+    // offer a combo through a provider the key is not allowed to use.
+    expect(getHandler).toContain('if (model.owned_by === "combo") continue;');
     expect(getHandler).toContain("data.filter(");
   });
 });
 
-describe("Post-merge: layout.js VansAI branding preserved", () => {
+describe("Post-merge: layout.js Laksana Router branding preserved", () => {
   const src = read("src/app/layout.js");
 
-  it("has VansAI title", () => {
-    expect(src).toContain("VansAI");
+  it("keeps the application name as the document title", () => {
+    expect(src).toMatch(/title:\s*APP_CONFIG\.name/);
+    expect(src).not.toMatch(/VansAI/);
   });
 
   it("bundles Material Symbols locally without fragile CDN scripts", () => {
@@ -95,17 +98,20 @@ describe("Post-merge: layout.js VansAI branding preserved", () => {
   });
 
   it("does NOT have upstream 9Router title", () => {
-    // Should not contain "9Router - AI Infrastructure"
-    const titleMatch = src.match(/title:\s*["']([^"']+)["']/);
-    expect(titleMatch[1]).toContain("VansAI");
-    expect(titleMatch[1]).not.toContain("9Router");
+    // The title comes from APP_CONFIG.name, so that the name is not 9Router.
+    const titleMatch = src.match(/title:\s*([^,\n]+)/);
+    expect(titleMatch[1]).toContain("APP_CONFIG.name");
+    expect(read("src/shared/constants/config.js")).toMatch(/name:\s*["']Laksana Router["']/);
   });
 });
 
 describe("Post-merge: mandatory API key UI", () => {
-  it("shows the API key requirement without offering an override", () => {
+  it("enforces the API key requirement at the guard and offers no UI override", () => {
+    // The requirement moved from the endpoint page copy into the guard that
+    // actually rejects keyless LLM requests.
+    expect(read("src/dashboardGuard.js")).toContain("A valid API key is required");
+
     const ui = read("src/app/(dashboard)/dashboard/endpoint/EndpointPageClient.js");
-    expect(ui).toContain("A valid API key is required");
     expect(ui).not.toMatch(/requireApiKey|allowRemoteNoApiKey|Allow Remote Access Without API Key/);
   });
 });

@@ -165,6 +165,8 @@ describe("release hardening contracts", () => {
     expect(getStarted).toContain("%APPDATA%\\9router\\db\\data.sqlite");
     expect(getStarted).not.toMatch(/\bVansAI\b/);
     expect(getStarted).not.toContain("npx VansRoute");
-    expect(navigation).toContain("VansRouter");
+    expect(navigation).toContain("Laksana Router Home");
+    expect(navigation).toContain("https://github.com/nor1c/laksana-router");
+    expect(navigation).not.toMatch(/VansRouter/i);
   });
 });
