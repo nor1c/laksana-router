@@ -35,6 +35,7 @@ const topologyPanelSkeleton = <div className={TOPOLOGY_PANEL_CLASS} aria-hidden=
 const ProviderTopology = dynamic(() => import("@/app/(dashboard)/dashboard/usage/components/ProviderTopology"), { ssr: false, loading: () => topologyPanelSkeleton });
 const UsageChart = dynamic(() => import("@/app/(dashboard)/dashboard/usage/components/UsageChart"), { ssr: false, loading: () => usageChartSkeleton });
 const ProviderBarChart = dynamic(() => import("@/app/(dashboard)/dashboard/usage/components/ProviderBarChart"), { ssr: false, loading: () => chartSkeleton });
+const TopModelsChart = dynamic(() => import("@/app/(dashboard)/dashboard/usage/components/TopModelsChart"), { ssr: false, loading: () => chartSkeleton });
 
 // Skeleton placeholders sized to match the final content so the layout does
 // not shift (CLS) when data arrives. Keep dimensions in sync with the real
@@ -286,6 +287,7 @@ const SECTIONS = [
   ["usage-requests", "Requests"],
   ["usage-over-time", "Usage over time"],
   ["usage-by-provider", "By provider"],
+  ["usage-by-model", "By model"],
   ["usage-breakdown", "Usage by"],
   ["usage-provider-activity", "Provider activity"],
 ];
@@ -384,6 +386,7 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
   const [idleReadyForTopology, setIdleReadyForTopology] = useState(false);
   const [chartsRef, chartsInView] = useInView("200px");
   const [providerChartRef, providerChartInView] = useInView("200px");
+  const [modelChartRef, modelChartInView] = useInView("200px");
   const [periodLocal, setPeriodLocal] = useState("today");
   const period = periodProp ?? periodLocal;
   const setPeriod = setPeriodProp ?? setPeriodLocal;
@@ -630,6 +633,11 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
         <section id="usage-by-provider" className={sectionClass} aria-labelledby="usage-by-provider-heading" ref={providerChartRef}>
           <h2 id="usage-by-provider-heading" className="text-base font-semibold">By provider</h2>
           {loading || !providerChartInView ? chartSkeleton : <ProviderBarChart byProvider={stats.byProvider} />}
+        </section>
+
+        <section id="usage-by-model" className={sectionClass} aria-labelledby="usage-by-model-heading" ref={modelChartRef}>
+          <h2 id="usage-by-model-heading" className="text-base font-semibold">By model</h2>
+          {loading || !modelChartInView ? chartSkeleton : <TopModelsChart byModel={stats.byModel} />}
         </section>
 
         <section id="usage-breakdown" className={sectionClass} aria-labelledby={`${breakdownId}-heading`}>
